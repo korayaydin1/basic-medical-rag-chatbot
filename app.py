@@ -11,10 +11,6 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-# !!! DÜZELTME / FIX !!!
-# 'Document' objesinin yeri LangChain'in yeni sürümlerinde değişti.
-# Eski yer: langchain.docstore.document
-# Yeni yer: langchain_core.documents
 from langchain_core.documents import Document
 
 # --- Data Loading ---
@@ -163,15 +159,24 @@ def create_rag_chain(_vector_db, _api_key):
 st.title("🩺 Medical RAG Chatbot")
 st.caption("A Generative AI assistant powered by Google Gemini, LangChain, and `pubmed_qa` data.")
 
-# --- 1. Get API Key ---
-# Use Streamlit's sidebar for API key input
+# --- 1. Get API Key (Deploy-Ready) ---
+# This new logic checks for a Hugging Face Secret first (for deployment)
+# and falls back to a text input if no secret is found (for local testing).
+
+google_api_key = None
+
+try:
+    # Try to get the API key from Streamlit's (and Hugging Face's) secrets
+    google_api_key = st.secrets["GOOGLE_API_KEY"]
+except (FileNotFoundError, KeyError):
+    # If no secret is found, show the sidebar input for local testing
+    with st.sidebar:
+        st.header("Configuration")
+        st.write("Enter your Google API Key to run the app locally.")
+        google_api_key = st.text_input("Google API Key", type="password")
+
+# --- Display Disclaimer (Always visible) ---
 with st.sidebar:
-    st.header("Configuration")
-    st.write("This project uses the Google Gemini API. Please enter your API key below.")
-    
-    # Use st.text_input for the API key, hiding the characters
-    google_api_key = st.text_input("Google API Key", type="password")
-    
     st.markdown("---")
     st.subheader("Disclaimer")
     st.warning(
@@ -183,7 +188,8 @@ with st.sidebar:
 # --- 2. Check API Key and Initialize Chain ---
 rag_chain = None
 if google_api_key:
-    # Set the API key as an environment variable (best practice for some libs)
+    # Set the API key as an environment variable
+    # (This is good practice for some libraries that read from env)
     os.environ["GOOGLE_API_KEY"] = google_api_key
     
     # Load data, build DB, and create chain.
@@ -191,6 +197,10 @@ if google_api_key:
     split_docs = load_and_prepare_data()
     vector_db = initialize_vector_db(split_docs)
     rag_chain = create_rag_chain(vector_db, google_api_key)
+    
+    # Add a success message to the sidebar if the key was loaded
+    st.sidebar.success("API Key loaded. Chatbot is active!", icon="✅")
+    
 else:
     st.info("Please enter your Google API Key in the sidebar to start.")
 
