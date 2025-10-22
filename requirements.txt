@@ -1,0 +1,12 @@
+langchain
+langchain-core
+langchain-community
+langchain-google-genai
+google-generativeai
+chromadb
+datasets
+streamlit
+langchain-text-splitters
+sentence-transformers
+numpy
+pandas
